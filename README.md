@@ -95,6 +95,12 @@ Add an object to `PROFILES` in `profiles.js`:
 
 Logs: `journalctl -f -o cat /usr/bin/gnome-shell | grep fedora-menubar`
 
+## License
+
+[GNU General Public License v2.0 or later](LICENSE). You are free to use, copy, modify and
+share this extension, including modified versions, as long as they stay under the same license.
+Contributions are very welcome.
+
 ---
 
 <a id="polski"></a>
@@ -187,3 +193,9 @@ tłumaczenia w `locale/*.json`):
 ```
 
 Logi: `journalctl -f -o cat /usr/bin/gnome-shell | grep fedora-menubar`
+
+## Licencja
+
+[GNU General Public License v2.0 lub nowsza](LICENSE). Każdy może używać, kopiować, zmieniać
+i udostępniać to rozszerzenie (także zmienione wersje), o ile pozostają na tej samej licencji.
+Wkład w rozwój jest mile widziany.

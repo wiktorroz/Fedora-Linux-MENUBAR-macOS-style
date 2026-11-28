@@ -34,7 +34,6 @@ export class FullscreenReveal {
         Main.overview.connectObject('showing', () => this._conceal(false), this);
         Main.sessionMode.connectObject('updated', () => this._sync(), this);
         this._sync();
-        console.log('fedora-menubar: wysuwanie paska w pełnym ekranie aktywne');
     }
 
     get _monitor() {
@@ -51,7 +50,6 @@ export class FullscreenReveal {
     _sync() {
         if (this._inFullscreen()) {
             if (!this._watch) {
-                console.log('fedora-menubar: pełny ekran – obserwuję górną krawędź');
                 this._watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POLL_MS, () => {
                     const [x, y] = global.get_pointer();
                     this._onPointer(x, y);
@@ -59,8 +57,6 @@ export class FullscreenReveal {
                 });
             }
         } else {
-            if (this._watch)
-                console.log('fedora-menubar: koniec pełnego ekranu');
             this._stopWatch();
             this._cancelTimers();
             this._conceal(false);
@@ -140,7 +136,6 @@ export class FullscreenReveal {
         if (this._revealed)
             return;
         this._revealed = true;
-        console.log('fedora-menubar: wysuwam pasek');
 
         if (!this._unredirectDisabled) {
             // Bez tego okno pełnoekranowe może być wyświetlane bezpośrednio
