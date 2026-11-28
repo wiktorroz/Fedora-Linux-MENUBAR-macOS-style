@@ -30,7 +30,7 @@ const EDIT_BASIC = [
 ];
 
 // ---------------------------------------------------------------------------
-// Przeglądarki oparte na Chromium
+// Chromium-based browsers
 
 const chromiumMenus = (name, scheme) => [
     {label: _('File'), children: [
@@ -339,7 +339,7 @@ export const PROFILES = [
 ];
 
 // ---------------------------------------------------------------------------
-// IDE JetBrains (gdy IDE nie wystawi natywnego menu przez rejestrator)
+// JetBrains IDEs (when the IDE does not export its native menu via the registrar)
 
 const jetbrainsMenus = ({cpp}) => [
     {label: _('File'), children: [
@@ -454,7 +454,7 @@ PROFILES.push(
         menus: jetbrainsMenus({cpp: true}),
     },
     {
-        // Pozostałe IDE JetBrains (PyCharm, WebStorm, ...)
+        // Other JetBrains IDEs (PyCharm, WebStorm, ...)
         name: 'JetBrains',
         match: /^jetbrains-(?!toolbox)/i,
         settings: {keys: 'Ctrl+Alt+S'},
@@ -462,7 +462,7 @@ PROFILES.push(
     },
 );
 
-// Menu dla każdej innej aplikacji: podstawowa edycja działa prawie wszędzie.
+// Menus for every other app: basic editing works almost everywhere.
 export const GENERIC_MENUS = [
     {label: _('File'), children: [
         {label: _('New'), keys: 'Ctrl+N'},
@@ -480,7 +480,7 @@ export const GENERIC_MENUS = [
 ];
 
 /**
- * @param {...string} ids  id aplikacji, WM_CLASS, sandboxed app id
+ * @param {...string} ids  app id, WM_CLASS, sandboxed app id
  */
 export function findProfile(...ids) {
     const keys = ids.filter(Boolean);

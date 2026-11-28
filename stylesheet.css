@@ -1,4 +1,4 @@
-/* ---- Pasek: zawsze czarny, tekst zawsze biały ---------------------------- */
+/* ---- Bar: always black, text always white -------------------------------- */
 
 #panel.fmb-panel,
 #panel.fmb-panel:overview {
@@ -14,7 +14,7 @@
   color: #ffffff;
 }
 
-/* ---- Menu aplikacji (lewa strona) ------------------------------------------ */
+/* ---- App menus (left side) ------------------------------------------------- */
 
 .fmb-menubar {
   spacing: 0;
@@ -32,7 +32,7 @@
   -natural-hpadding: 11px;
 }
 
-/* ---- Menu rozwijane ---------------------------------------------------------- */
+/* ---- Drop-down menus --------------------------------------------------------- */
 
 .fmb-menu .popup-menu-content {
   min-width: 15em;
@@ -59,7 +59,7 @@
   icon-size: 16px;
 }
 
-/* ---- Okna dialogowe ---------------------------------------------------------- */
+/* ---- Dialogs ----------------------------------------------------------------- */
 
 .fmb-about-box,
 .fmb-forcequit-box {

@@ -1,6 +1,6 @@
-// Klient protokołu com.canonical.dbusmenu (menu eksportowane przez
+// Client for the com.canonical.dbusmenu protocol (menus exported by
 // Chromium/Brave, Electron, JetBrains, Qt, appmenu-gtk-module, ...).
-// Zamienia drzewo menu na wspólny format węzłów używany przez MenuBar.
+// Converts the menu tree into the common node format used by MenuBar.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -32,7 +32,7 @@ export function stripMnemonic(label) {
 }
 
 function formatShortcut(shortcut) {
-    // aas, np. [["Control", "Shift", "t"]]
+    // aas, e.g. [["Control", "Shift", "t"]]
     if (!Array.isArray(shortcut) || shortcut.length === 0)
         return null;
     return shortcut.map(chord => chord.map(k => {

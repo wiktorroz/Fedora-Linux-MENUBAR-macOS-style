@@ -1,21 +1,21 @@
-// Wysuwanie paska w trybie pełnoekranowym (jak w macOS).
+// Slide-down bar in full screen mode (like in macOS).
 //
-// GNOME chowa panel (Main.layoutManager.panelBox, trackFullscreen), gdy na
-// głównym monitorze jest okno pełnoekranowe. Wtedy nie da się np. kliknąć
-// Okno → Pełny ekran, żeby wrócić (Rhythmbox nie ma własnego wyjścia z tego
-// trybu). Tutaj obserwujemy kursor: gdy przytrzyma się przy samej górze ekranu
-// ok. 0,5 s, pasek wysuwa się nad oknem; chowa się, gdy kursor zjedzie niżej
-// i żadne menu paska nie jest otwarte.
+// GNOME hides the panel (Main.layoutManager.panelBox, trackFullscreen) while
+// a window is full screen on the primary monitor. Then there is no way to
+// click e.g. Window → Full Screen to get back (Rhythmbox has no way of its own
+// to leave that mode). So we watch the pointer: when it rests at the very top
+// of the screen for about 0.5 s, the bar slides down over the window; it hides
+// again when the pointer moves lower and no menu of the bar is open.
 
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const REVEAL_DELAY_MS = 500;   // tyle kursor musi stać przy krawędzi
-const POLL_MS = 50;            // częstotliwość sprawdzania kursora
-const EDGE_PX = 2;             // jak blisko góry liczy się „sama góra”
-const HIDE_MARGIN_PX = 8;      // zapas pod paskiem, zanim zacznie się chować
+const REVEAL_DELAY_MS = 500;   // how long the pointer must rest at the edge
+const POLL_MS = 50;            // how often the pointer is checked
+const EDGE_PX = 2;             // how close to the top counts as "the very top"
+const HIDE_MARGIN_PX = 8;      // margin below the bar before it starts hiding
 const HIDE_DELAY_MS = 300;
 const ANIM_MS = 180;
 
@@ -46,7 +46,7 @@ export class FullscreenReveal {
             !Main.sessionMode.isLocked;
     }
 
-    // Obserwuj kursor tylko wtedy, gdy główny monitor jest w trybie pełnoekranowym.
+    // Watch the pointer only while the primary monitor is in full screen.
     _sync() {
         if (this._inFullscreen()) {
             if (!this._watch) {
@@ -105,11 +105,11 @@ export class FullscreenReveal {
             return;
         }
 
-        // GNOME mógł w międzyczasie sam przeliczyć widoczność i schować panel.
+        // GNOME may have recomputed visibility in the meantime and hidden the panel.
         if (!Main.layoutManager.panelBox.visible)
             Main.layoutManager.panelBox.visible = true;
 
-        // Pasek wysunięty: trzymaj go, póki kursor jest na nim albo menu jest otwarte.
+        // Bar revealed: keep it while the pointer is on it or a menu is open.
         const panelBottom = m.y + Main.layoutManager.panelBox.height + HIDE_MARGIN_PX;
         const keep = (onMonitorX && y <= panelBottom) || this._menuOpen();
         if (keep) {
@@ -138,20 +138,20 @@ export class FullscreenReveal {
         this._revealed = true;
 
         if (!this._unredirectDisabled) {
-            // Bez tego okno pełnoekranowe może być wyświetlane bezpośrednio
-            // (unredirect / direct scanout) i pasek nie byłby widoczny.
+            // Without this the full screen window may be shown directly
+            // (unredirect / direct scanout) and the bar would not be visible.
             global.compositor.disable_unredirect();
             this._unredirectDisabled = true;
         }
 
         const box = Main.layoutManager.panelBox;
         const panel = Main.panel;
-        // Przerwanie trwającego chowania wywoła jego onStopped – musi to
-        // nastąpić zanim pokażemy panelBox (finish() sprawdza _revealed).
+        // Interrupting a running hide animation fires its onStopped - this
+        // must happen before we show panelBox (finish() checks _revealed).
         panel.remove_all_transitions();
         box.visible = true;
-        // Animujemy sam panel, a nie panelBox, bo z pozycji panelBox
-        // liczone są struty (obszar roboczy) – nie chcemy ich ruszać.
+        // Animate the panel itself, not panelBox: struts (the work area) are
+        // computed from panelBox's position and we do not want to touch them.
         panel.translation_y = -box.height;
         panel.ease({
             translation_y: 0,
@@ -173,9 +173,9 @@ export class FullscreenReveal {
         const box = Main.layoutManager.panelBox;
         const finish = () => {
             if (this._revealed)
-                return; // w międzyczasie pasek znów się wysunął
+                return; // the bar was revealed again in the meantime
             panel.translation_y = 0;
-            // Przywróć to, co ustaliłby sam GNOME (schowany przy pełnym ekranie).
+            // Restore what GNOME itself would decide (hidden in full screen).
             if (Main.layoutManager._updateVisibility)
                 Main.layoutManager._updateVisibility();
             else

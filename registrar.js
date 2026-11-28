@@ -1,9 +1,9 @@
-// Implementacja com.canonical.AppMenu.Registrar w GNOME Shell.
+// An implementation of com.canonical.AppMenu.Registrar inside GNOME Shell.
 //
-// Aplikacje z obsługą "global menu" (Chromium/Brave, Electron, JetBrains,
-// Qt, GTK3 z appmenu-gtk-module, ...) szukają tej nazwy na szynie sesji
-// i rejestrują w niej ścieżkę obiektu com.canonical.dbusmenu dla każdego
-// okna (po XID). GNOME nie dostarcza rejestratora, więc robimy to sami.
+// Apps with "global menu" support (Chromium/Brave, Electron, JetBrains,
+// Qt, GTK3 with appmenu-gtk-module, ...) look for this name on the session
+// bus and register the com.canonical.dbusmenu object path for each of their
+// windows (by XID). GNOME does not ship a registrar, so we provide one.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -46,7 +46,7 @@ export class AppMenuRegistrar extends Signals.EventEmitter {
         super();
         /** @type {Map<number, {service: string, path: string, pid: number, serial: number}>} */
         this._windows = new Map();
-        /** @type {Map<string, number>} nazwa szyny -> id obserwatora */
+        /** @type {Map<string, number>} bus name -> watcher id */
         this._watches = new Map();
         this._serial = 0;
 
@@ -54,7 +54,7 @@ export class AppMenuRegistrar extends Signals.EventEmitter {
         this._dbus.export(Gio.DBus.session, OBJECT_PATH);
         this._ownerId = Gio.bus_own_name_on_connection(Gio.DBus.session,
             BUS_NAME, Gio.BusNameOwnerFlags.REPLACE, null,
-            () => log(`fedora-menubar: nie udało się przejąć ${BUS_NAME} (inny rejestrator?)`));
+            () => log(`fedora-menubar: could not acquire ${BUS_NAME} (another registrar running?)`));
     }
 
     // ---- DBus ------------------------------------------------------------
@@ -83,7 +83,7 @@ export class AppMenuRegistrar extends Signals.EventEmitter {
         return [...this._windows].map(([id, e]) => [id, e.service, e.path]);
     }
 
-    // ---- logika ------------------------------------------------------------
+    // ---- logic -------------------------------------------------------------
 
     _register(windowId, service, path) {
         const entry = {service, path, pid: 0, serial: ++this._serial};
@@ -126,8 +126,8 @@ export class AppMenuRegistrar extends Signals.EventEmitter {
     }
 
     /**
-     * Znajdź menu dla okna Mutter-a: najpierw po XID (okna X11/XWayland),
-     * potem po PID procesu (okna natywne Wayland, gdzie XID nie istnieje).
+     * Find the menu for a Mutter window: first by XID (X11/XWayland windows),
+     * then by process PID (native Wayland windows, which have no XID).
      *
      * @param {Meta.Window} window
      * @returns {{service: string, path: string}|null}

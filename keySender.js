@@ -1,6 +1,6 @@
-// Wysyłanie skrótów klawiszowych do aktywnego okna przez wirtualną klawiaturę
-// Mutter-a. Dzięki temu aplikacje, które nie eksportują swojego menu przez
-// DBus (Firefox, Pliki, Steam, Discord, ...), też dostają działające menu.
+// Sends keyboard shortcuts to the focused window through Mutter's virtual
+// keyboard. This way apps that do not export their menu over D-Bus
+// (Firefox, Files, Steam, Discord, ...) still get working menus.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -68,7 +68,7 @@ function keyvalFor(name) {
 
 /**
  * "Ctrl+Shift+T" -> {mods: [...], key}
- * "Shift Shift"  -> sekwencja dwóch kombinacji (JetBrains "Search Everywhere")
+ * "Shift Shift"  -> a sequence of two combinations (JetBrains "Search Everywhere")
  *
  * @param {string} shortcut
  * @returns {Array<{mods: number[], key: number}>}

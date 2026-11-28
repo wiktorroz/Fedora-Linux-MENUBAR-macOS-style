@@ -106,7 +106,7 @@ class FmbFedoraButton extends PanelMenu.Button {
         const menu = this._recentSub.menu;
         menu.removeAll();
 
-        // Ostatnio używane aplikacje (wg statystyk GNOME)
+        // Recently used apps (from GNOME usage statistics)
         const usage = Shell.AppUsage.get_default();
         const apps = usage.get_most_used().slice(0, 5);
         if (apps.length) {
@@ -118,7 +118,7 @@ class FmbFedoraButton extends PanelMenu.Button {
             }
         }
 
-        // Ostatnie dokumenty (~/.local/share/recently-used.xbel)
+        // Recent documents (~/.local/share/recently-used.xbel)
         const docs = this._recentFiles(6);
         if (docs.length) {
             menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(_('Documents')));

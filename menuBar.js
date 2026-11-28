@@ -1,14 +1,14 @@
-// Pasek menu aktywnej aplikacji (lewa strona górnego paska), w stylu macOS:
+// Menus of the focused app (left side of the top bar), macOS style:
 //
-//   [kropki obszarów]  Brave  Plik  Edycja  Widok  Historia  …  Okno  Pomoc
+//   [Fedora] [workspace dots]  Brave  File  Edit  View  History  …  Window  Help
 //
-// Źródła menu, w kolejności:
-//   1. org.gtk.Menus  - menubar wyeksportowany przez aplikację GTK,
-//   2. com.canonical.dbusmenu przez nasz AppMenu.Registrar
-//      (Brave/Chromium na X11, Electron, JetBrains, Qt, ...),
-//   3. profil z profiles.js (skróty klawiszowe wysyłane do okna),
-//   4. menu ogólne (Plik/Edycja).
-// Menu aplikacji (pogrubiona nazwa) i "Okno" są zawsze budowane natywnie.
+// Menu sources, in order:
+//   1. org.gtk.Menus  - the menubar exported by a GTK app,
+//   2. com.canonical.dbusmenu via our AppMenu.Registrar
+//      (Brave/Chromium on X11, Electron, JetBrains, Qt, ...),
+//   3. a profile from profiles.js (keyboard shortcuts sent to the window),
+//   4. a generic menu (File/Edit).
+// The app menu (bold name) and "Window" are always built natively.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -30,7 +30,7 @@ import {findProfile, GENERIC_MENUS} from './profiles.js';
 import {AppAboutDialog} from './dialogs.js';
 import {_} from './i18n.js';
 
-/** Sygnatura zawartości menu - przebudowujemy tylko, gdy coś się zmieniło. */
+/** Signature of the menu contents - we only rebuild when something changed. */
 function signature(children) {
     return JSON.stringify(children ?? [], (k, v) => (typeof v === 'function' ? undefined : v));
 }
@@ -41,7 +41,7 @@ const WINDOW_MENU_LABELS = ['window', 'okno', 'okna', _('Window').toLowerCase()]
 const HELP_MENU_LABELS = ['help', 'pomoc', _('Help').toLowerCase()];
 
 // ---------------------------------------------------------------------------
-// Pozycje menu
+// Menu items
 
 const ActionItem = GObject.registerClass(
 class FmbActionItem extends PopupMenu.PopupBaseMenuItem {
@@ -121,7 +121,7 @@ class FmbTopMenuButton extends PanelMenu.Button {
             this._node.children = children;
             this._bar.fillMenu(this.menu, children);
         } catch (e) {
-            log(`fedora-menubar: ładowanie menu "${this._node.label}": ${e.message}`);
+            log(`fedora-menubar: loading menu "${this._node.label}": ${e.message}`);
         }
     }
 });
@@ -166,7 +166,7 @@ class FmbMenuBar extends St.BoxLayout {
         this._queueRebuild();
     }
 
-    // ---- przebudowa ----------------------------------------------------------
+    // ---- rebuilding ----------------------------------------------------------
 
     _queueRebuild(delay = 30) {
         if (this._rebuildId)
@@ -196,8 +196,8 @@ class FmbMenuBar extends St.BoxLayout {
     async _rebuild() {
         const win = this._targetWindow();
 
-        // Nie przebudowuj w trakcie korzystania z menu (np. focus na chwilę
-        // przechodzi na okno dialogowe); spróbujemy ponownie po zamknięciu.
+        // Do not rebuild while a menu is in use (e.g. focus briefly moves to
+        // a dialog); we try again once it closes.
         if (this._isMenuOpen()) {
             this._pendingRebuild = true;
             return;
@@ -264,7 +264,7 @@ class FmbMenuBar extends St.BoxLayout {
             }
         }
 
-        // 2. dbusmenu przez rejestrator
+        // 2. dbusmenu via the registrar
         if (!exported) {
             const entry = this._registrar.lookup(win);
             if (entry) {
@@ -301,8 +301,8 @@ class FmbMenuBar extends St.BoxLayout {
     }
 
     _onExportedLayoutUpdated() {
-        // Otwarte menu odśwież na miejscu (JetBrains wypełnia menu dopiero
-        // po AboutToShow), zamknięte - przebuduj cały pasek.
+        // Refresh an open menu in place (JetBrains fills its menus only
+        // after AboutToShow); if none is open, rebuild the whole bar.
         const open = this._buttons.find(b => b.menu?.isOpen);
         if (open)
             open.reload();
@@ -310,7 +310,7 @@ class FmbMenuBar extends St.BoxLayout {
             this._queueRebuild(150);
     }
 
-    // ---- menu aplikacji i okna ---------------------------------------------
+    // ---- app and window menus ----------------------------------------------
 
     _appMenu(win, app, profile) {
         const name = app.get_name();
@@ -456,9 +456,9 @@ class FmbMenuBar extends St.BoxLayout {
         new AppAboutDialog(app).open();
     }
 
-    // ---- akcje -------------------------------------------------------------
+    // ---- actions -----------------------------------------------------------
 
-    /** Zamień skrócony zapis z profiles.js na węzły menu. */
+    /** Turn the short notation from profiles.js into menu nodes. */
     _expand(specs) {
         return specs.map(spec => {
             if (spec === '-')
@@ -512,8 +512,9 @@ class FmbMenuBar extends St.BoxLayout {
     }
 
     /**
-     * Wyślij skrót do okna, które było aktywne przy otwieraniu menu. Czekamy,
-     * aż menu zwolni przechwycenie klawiatury i okno odzyska fokus.
+     * Send a shortcut to the window that was focused when the menu opened.
+     * Wait until the menu releases its keyboard grab and the window gets
+     * focus back.
      */
     _sendKeys(keys) {
         const win = this._window;
@@ -547,7 +548,7 @@ class FmbMenuBar extends St.BoxLayout {
         }
     }
 
-    // ---- wypełnianie PopupMenu ----------------------------------------------
+    // ---- filling the PopupMenu ----------------------------------------------
 
     fillMenu(menu, children, depth = 0) {
         menu.removeAll();
@@ -585,8 +586,8 @@ class FmbMenuBar extends St.BoxLayout {
                     });
                     menu.addMenuItem(sub);
                 } else {
-                    // GNOME nie obsługuje dobrze zagnieżdżonych podmenu:
-                    // głębsze poziomy pokazujemy jako sekcję z nagłówkiem.
+                    // GNOME does not handle nested submenus well, so deeper
+                    // levels are shown as a section with a heading.
                     menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(c.label));
                     this._fillInto(menu, c.children, depth + 1);
                 }

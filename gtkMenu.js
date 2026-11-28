@@ -1,6 +1,6 @@
-// Menu eksportowane przez aplikacje GTK/GApplication (org.gtk.Menus +
-// org.gtk.Actions). Mutter zna ścieżki z protokołu gtk-shell (Wayland)
-// albo z właściwości _GTK_* okna (X11).
+// Menus exported by GTK/GApplication apps (org.gtk.Menus +
+// org.gtk.Actions). Mutter knows the object paths from the gtk-shell
+// protocol (Wayland) or from the window's _GTK_* properties (X11).
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -27,7 +27,7 @@ function formatAccel(accel) {
     return [...mods, key.length === 1 ? key.toUpperCase() : key].join('+');
 }
 
-/** Poczekaj, aż DBusMenuModel dostanie zawartość z drugiej strony. */
+/** Wait until the DBusMenuModel has received its contents from the other side. */
 function waitForItems(model) {
     if (model.get_n_items() > 0)
         return Promise.resolve();
@@ -71,7 +71,7 @@ export class GtkMenuClient {
             this._groups.app = Gio.DBusActionGroup.get(conn, bus, appPath);
         if (winPath)
             this._groups.win = Gio.DBusActionGroup.get(conn, bus, winPath);
-        // Wymuś subskrypcję grup akcji, żeby znały stan/aktywność akcji.
+        // Force a subscription to the action groups so they know action state/enabled.
         for (const g of Object.values(this._groups))
             g.list_actions();
     }
