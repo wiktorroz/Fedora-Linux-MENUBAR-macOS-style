@@ -165,7 +165,7 @@ class FmbFedoraButton extends PanelMenu.Button {
                 const file = Gio.File.new_for_uri(uri);
                 let mime = 'application/octet-stream';
                 try {
-                    mime = bookmarks.get_mime_type(uri);
+                    mime = bookmarks.get_mime_type(uri) ?? mime;
                 } catch {}
                 return {
                     uri,

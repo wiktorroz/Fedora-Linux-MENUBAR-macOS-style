@@ -31,7 +31,10 @@ export class FullscreenReveal {
             () => this._sync(), this);
         Main.layoutManager.connectObject('monitors-changed',
             () => this._sync(), this);
-        Main.overview.connectObject('showing', () => this._conceal(false), this);
+        Main.overview.connectObject(
+            'showing', () => this._conceal(false),
+            'hidden', () => this._sync(),
+            this);
         Main.sessionMode.connectObject('updated', () => this._sync(), this);
         this._sync();
     }

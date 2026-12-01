@@ -18,8 +18,13 @@ A macOS-style global menu bar for GNOME Shell 48–51 (Fedora, Wayland and X11).
   very top of the screen for about 0.5 s and the bar slides down. You can then use, for example,
   Window → Full Screen to leave full screen mode. The bar hides again when the pointer moves
   away, but never while a menu is open. The delay is `REVEAL_DELAY_MS` in `fullscreenReveal.js`.
-* **Language:** the bar follows the system language. US English and Polish are included;
-  any other language falls back to English until someone adds a translation (see below).
+* **Language:** the menus follow the language of the focused **app**, not of the system: an English
+  IDE on a Polish system gets an English bar (see [Language](#language)). US English and Polish are
+  included; any other language falls back to English until someone adds a translation.
+* **Short app names:** the bar shows `Android Studio` instead of
+  `Android Studio Rabbit 2 2026.2.2 Patch 3`. The full name is in the app's About item.
+* **Notch:** the clock in the middle is treated like a MacBook notch. Menus that do not fit before
+  it continue right after it, with a gap on both sides.
 
 ## Where the menus come from
 
@@ -41,6 +46,21 @@ their native menu only on X11 (`--ozone-platform=x11`). On Wayland they get the 
 
 Menus exported by apps themselves (sources 1 and 2) are already in the app's own language.
 
+## Language
+
+The language of an app is found in this order (`appLanguage.js`):
+
+1. the labels of the menu exported by the app,
+2. the app's own setting: Brave, Firefox, Steam, VS Code. JetBrains IDEs and Android Studio
+   are treated as English,
+3. the locale the app's process was started with (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`),
+4. the system language.
+
+An app that keeps its language elsewhere (e.g. Discord) or has no translation for the locale it
+was started with cannot be recognized and gets the language from step 3. To support such an app,
+add it to `SETTINGS` in `appLanguage.js`. Changing an app's language takes effect after the app
+is restarted. The Fedora menu and its dialogs belong to no app, so they use the system language.
+
 ## Installation
 
 ```bash
@@ -55,10 +75,9 @@ and back in.
 
 ## Translations
 
-All text in the code is US English, wrapped in `_()`. Translations are plain JSON files in
+All text in the code is US English, wrapped in `_()` (or `N_()` in `profiles.js`). Translations are plain JSON files in
 `locale/`, named after the language code: `pl.json`, `de.json`, `pt_BR.json`, …
 
-The language is taken from the system locale (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`).
 For `pt_BR.UTF-8` the extension looks for `locale/pt_BR.json` first, then `locale/pt.json`.
 If neither exists, or a string is missing, English is used.
 
@@ -67,7 +86,7 @@ If neither exists, or a string is missing, English is used.
 1. Copy `locale/pl.json` to `locale/<code>.json` (e.g. `locale/de.json`).
 2. Translate the values on the right and leave the keys on the left in English. Keep every `%s`
    (it is replaced by a name or a number) and the `…` characters.
-3. Log out and back in with that language selected, and check the bar, the Fedora menu and the
+3. Log out and back in with that language selected, start an app in it, and check the bar, the Fedora menu and the
    About This Computer / Force Quit dialogs.
 4. Open a pull request.
 
@@ -84,10 +103,10 @@ Add an object to `PROFILES` in `profiles.js`:
     match: /org\.example\.App/i,          // .desktop id / WM_CLASS
     settings: {keys: 'Ctrl+,'},
     menus: [
-        {label: _('File'), children: [
-            {label: _('New'), keys: 'Ctrl+N'},
+        {label: N_('File'), children: [
+            {label: N_('New'), keys: 'Ctrl+N'},
             '-',
-            {label: _('Project Website'), uri: 'https://example.org'},
+            {label: N_('Project Website'), uri: 'https://example.org'},
         ]},
     ],
 }
@@ -126,8 +145,13 @@ Globalny pasek menu w stylu macOS dla GNOME Shell 48–51 (Fedora, Wayland i X11
   przytrzymać kursor przy samej górze ekranu przez ok. 0,5 s, a pasek się wysunie, np. żeby
   wybrać Okno → Pełny ekran i wrócić do zwykłego okna. Pasek chowa się, gdy kursor zjedzie niżej,
   ale nigdy przy otwartym menu. Opóźnienie ustawia `REVEAL_DELAY_MS` w `fullscreenReveal.js`.
-* **Język:** pasek używa języka systemu. Dostępne są angielski (USA) i polski; pozostałe języki
-  dostają wersję angielską, dopóki ktoś nie doda tłumaczenia (patrz niżej).
+* **Język:** menu są w języku aktywnej **aplikacji**, a nie systemu: angielskie IDE na polskim
+  systemie ma angielski pasek (patrz [Język](#język)). Dostępne są angielski (USA) i polski;
+  pozostałe języki dostają wersję angielską, dopóki ktoś nie doda tłumaczenia.
+* **Krótkie nazwy aplikacji:** pasek pokazuje `Android Studio` zamiast
+  `Android Studio Rabbit 2 2026.2.2 Patch 3`. Pełna nazwa jest w pozycji „O programie”.
+* **Notch:** zegar na środku jest traktowany jak notch w MacBooku. Menu, które się przed nim nie
+  mieszczą, są kontynuowane tuż za nim, z odstępem po obu stronach.
 
 ## Skąd się biorą menu
 
@@ -151,6 +175,21 @@ Na Waylandzie dostają menu z profilu.
 
 Menu eksportowane przez same aplikacje (źródła 1 i 2) są już w języku danej aplikacji.
 
+## Język
+
+Język aplikacji jest ustalany w tej kolejności (`appLanguage.js`):
+
+1. etykiety menu wyeksportowanego przez aplikację,
+2. jej własne ustawienie: Brave, Firefox, Steam, VS Code. IDE JetBrains i Android Studio
+   są traktowane jako angielskie,
+3. język, z jakim uruchomiono jej proces (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`),
+4. język systemu.
+
+Aplikacji, która trzyma język gdzie indziej (np. Discord) albo nie ma tłumaczenia na język,
+z jakim ją uruchomiono, nie da się rozpoznać i dostaje język z punktu 3. Obsługę takiej aplikacji
+można dopisać do `SETTINGS` w `appLanguage.js`. Zmiana języka aplikacji działa po jej ponownym
+uruchomieniu. Menu Fedory i jego okna nie należą do żadnej aplikacji, więc są w języku systemu.
+
 ## Instalacja
 
 ```bash
@@ -165,7 +204,7 @@ i ponownym zalogowaniu.
 
 ## Tłumaczenia
 
-Teksty w kodzie są po angielsku (USA) i opakowane w `_()`. Tłumaczenia to zwykłe pliki JSON
+Teksty w kodzie są po angielsku (USA) i opakowane w `_()` (w `profiles.js` w `N_()`). Tłumaczenia to zwykłe pliki JSON
 w katalogu `locale/`, nazwane kodem języka: `pl.json`, `de.json`, `pt_BR.json`, …
 
 Aby dodać język, skopiuj `locale/pl.json` jako `locale/<kod>.json`, przetłumacz wartości
@@ -174,7 +213,7 @@ i otwórz pull request. Szczegóły w angielskiej części powyżej.
 
 ## Własne profile
 
-Dopisz obiekt do `PROFILES` w `profiles.js` (etykiety po angielsku w `_()`, a ich
+Dopisz obiekt do `PROFILES` w `profiles.js` (etykiety po angielsku w `N_()`, a ich
 tłumaczenia w `locale/*.json`):
 
 ```js
@@ -183,10 +222,10 @@ tłumaczenia w `locale/*.json`):
     match: /org\.example\.App/i,          // id .desktop / WM_CLASS
     settings: {keys: 'Ctrl+,'},
     menus: [
-        {label: _('File'), children: [
-            {label: _('New'), keys: 'Ctrl+N'},
+        {label: N_('File'), children: [
+            {label: N_('New'), keys: 'Ctrl+N'},
             '-',
-            {label: _('Project Website'), uri: 'https://example.org'},
+            {label: N_('Project Website'), uri: 'https://example.org'},
         ]},
     ],
 }

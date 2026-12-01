@@ -28,7 +28,8 @@ import {GtkMenuClient} from './gtkMenu.js';
 import {KeySender} from './keySender.js';
 import {findProfile, GENERIC_MENUS} from './profiles.js';
 import {AppAboutDialog} from './dialogs.js';
-import {_} from './i18n.js';
+import {appLanguage} from './appLanguage.js';
+import {allTranslations, translator} from './i18n.js';
 
 /** Signature of the menu contents - we only rebuild when something changed. */
 function signature(children) {
@@ -37,8 +38,20 @@ function signature(children) {
 
 // Names of the "Window" / "Help" menus that apps may export themselves
 // (in any language), so that we do not add a second "Window" menu.
-const WINDOW_MENU_LABELS = ['window', 'okno', 'okna', _('Window').toLowerCase()];
-const HELP_MENU_LABELS = ['help', 'pomoc', _('Help').toLowerCase()];
+const WINDOW_MENU_LABELS = [...allTranslations('Window'), 'okna'];
+const HELP_MENU_LABELS = allTranslations('Help');
+
+// The clock is treated like a notch: menus keep this distance from it.
+const NOTCH_GAP = 16;
+
+/** App name without the version: "Android Studio Rabbit 2 2026.2.2 Patch 3" → "Android Studio". */
+export function shortAppName(name) {
+    const short = name
+        .replace(/^(Android Studio)\b.*$/, '$1')
+        .replace(/\s+v?\d+(\.\d+)+.*$/, '')
+        .trim();
+    return short || name;
+}
 
 // ---------------------------------------------------------------------------
 // Menu items
@@ -128,6 +141,23 @@ class FmbTopMenuButton extends PanelMenu.Button {
 
 // ---------------------------------------------------------------------------
 
+const MenuOverflow = GObject.registerClass(
+class FmbMenuOverflow extends St.BoxLayout {
+    _init() {
+        super._init({
+            style_class: 'fmb-menubar fmb-menubar-overflow',
+            style: `padding-left: ${NOTCH_GAP}px;`,
+            y_expand: true,
+            clip_to_allocation: true,
+            visible: false,
+        });
+    }
+
+    vfunc_get_preferred_width(_forHeight) {
+        return [0, 10000];
+    }
+});
+
 export const MenuBar = GObject.registerClass(
 class FmbMenuBar extends St.BoxLayout {
     _init(registrar) {
@@ -145,6 +175,8 @@ class FmbMenuBar extends St.BoxLayout {
         this._window = null;
         this._app = null;
         this._serial = 0;
+        this._tr = translator('en');
+        this._reflowId = 0;
         this._rebuildId = 0;
         this._dbusClient = null;
         this._gtkClient = null;
@@ -161,6 +193,17 @@ class FmbMenuBar extends St.BoxLayout {
                     this.show();
             },
             this);
+
+        // Second part of the menus, after the clock. The right box is as wide as
+        // it wants to be, up to the clock, so asking for a huge width makes the
+        // row start there; the other indicators still get their full width.
+        this.overflow = new MenuOverflow();
+        Main.panel._rightBox.insert_child_at_index(this.overflow, 0);
+        this.connect('notify::visible', () => this._syncOverflow());
+        this.connect('notify::mapped', () => this._queueReflow());
+        for (const actor of [Main.panel, Main.panel._centerBox, Main.panel._leftBox])
+            actor.connectObject('notify::allocation', () => this._queueReflow(), this);
+        Main.panel._rightBox.connectObject('child-added', () => this._queueReflow(), this);
 
         this.connect('destroy', this._onDestroy.bind(this));
         this._queueRebuild();
@@ -223,7 +266,7 @@ class FmbMenuBar extends St.BoxLayout {
         for (const node of nodes) {
             const button = new TopMenuButton(node, this);
             button.x_expand = false;
-            this.add_child(button.container ?? button);
+            this.add_child(button.container);
             Main.panel.menuManager.addMenu(button.menu);
             button.menu.connect('open-state-changed', (_m, open) => {
                 if (!open && this._pendingRebuild && !this._isMenuOpen()) {
@@ -233,6 +276,70 @@ class FmbMenuBar extends St.BoxLayout {
             });
             this._buttons.push(button);
         }
+        this._queueReflow();
+    }
+
+    // ---- notch -----------------------------------------------------------------
+
+    _queueReflow() {
+        if (this._reflowId)
+            return;
+        this._reflowId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+            this._reflowId = 0;
+            this._reflow();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /** Menus that do not fit before the clock continue right after it. */
+    _reflow() {
+        const panel = Main.panel;
+        const left = this.get_parent();
+        if (!left || !this.mapped || panel.width <= 0)
+            return;
+
+        // Stay right next to the clock, before any other indicator.
+        if (panel._rightBox.get_first_child() !== this.overflow)
+            panel._rightBox.set_child_below_sibling(this.overflow, null);
+
+        const natural = actor => actor.get_preferred_width(-1)[1];
+        // Where Panel.vfunc_allocate() puts the clock.
+        let centerOffset = 0;
+        const monitor = Main.layoutManager.findMonitorForActor(panel);
+        if (monitor) {
+            const area = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+            centerOffset = 2 * (area.x - monitor.x) + area.width - monitor.width;
+        }
+        let space = Math.floor((panel.width - natural(panel._centerBox) + centerOffset) / 2) - NOTCH_GAP;
+        for (const child of left.get_children()) {
+            if (child !== this && child.visible)
+                space -= natural(child);
+        }
+
+        let before = true;
+        for (const {container} of this._buttons) {
+            space -= natural(container);
+            before &&= space >= 0;   // the first one that does not fit ends the row
+            const box = before ? this : this.overflow;
+            if (container.get_parent() !== box) {
+                container.get_parent().remove_child(container);
+                box.add_child(container);
+            }
+        }
+        // Buttons moved back to the left are always appended in order, but the
+        // ones that stayed in the overflow may now follow newly added ones.
+        for (const box of [this, this.overflow]) {
+            this._buttons.map(b => b.container).filter(c => c.get_parent() === box)
+                .forEach((c, i) => {
+                    if (box.get_child_at_index(i) !== c)
+                        box.set_child_at_index(c, i);
+                });
+        }
+        this._syncOverflow();
+    }
+
+    _syncOverflow() {
+        this.overflow.visible = this.visible && this.overflow.get_n_children() > 0;
     }
 
     _dropClients() {
@@ -287,12 +394,19 @@ class FmbMenuBar extends St.BoxLayout {
             }
         }
 
+        // The bar speaks the language of the app, not of the system.
+        const lang = await appLanguage([app.get_id(), win.get_wm_class(),
+            win.get_sandboxed_app_id()], win.get_pid(), exported);
+        if (serial !== this._serial)
+            return [];
+        this._tr = translator(lang);
+
         const menus = exported ?? this._expand(profile?.menus ?? GENERIC_MENUS);
 
         const labels = menus.map(m => m.label.toLowerCase());
         if (!labels.some(l => WINDOW_MENU_LABELS.includes(l))) {
             const helpIdx = labels.findIndex(l => HELP_MENU_LABELS.includes(l));
-            const windowMenu = {label: _('Window'), children: [], load: async () => this._windowMenu()};
+            const windowMenu = {label: this._tr('Window'), children: [], load: async () => this._windowMenu()};
             windowMenu.children = this._windowMenu(win, app);
             menus.splice(helpIdx >= 0 ? helpIdx : menus.length, 0, windowMenu);
         }
@@ -313,16 +427,16 @@ class FmbMenuBar extends St.BoxLayout {
     // ---- app and window menus ----------------------------------------------
 
     _appMenu(win, app, profile) {
-        const name = app.get_name();
+        const name = shortAppName(app.get_name());
         const children = [
-            {label: _('About %s', name), activate: () => this._about(app, profile)},
+            {label: this._tr('About %s', name), activate: () => this._about(app, profile)},
         ];
 
         const settings = profile?.settings ??
             (this._gtkClient?.hasAction('app.preferences') ? {action: 'app.preferences'} : null);
         if (settings) {
             children.push({separator: true}, {
-                label: _('Settings…'),
+                label: this._tr('Settings…'),
                 shortcut: settings.keys ?? null,
                 activate: () => this._runSpec(settings),
             });
@@ -330,24 +444,24 @@ class FmbMenuBar extends St.BoxLayout {
 
         children.push(
             {separator: true},
-            {label: _('Hide %s', name), shortcut: 'Super+H', activate: () => {
+            {label: this._tr('Hide %s', name), shortcut: 'Super+H', activate: () => {
                 for (const w of app.get_windows())
                     w.minimize();
             }},
-            {label: _('Hide Others'), activate: () => {
+            {label: this._tr('Hide Others'), activate: () => {
                 const ws = global.workspace_manager.get_active_workspace();
                 for (const w of ws.list_windows()) {
                     if (this._tracker.get_window_app(w) !== app && w.can_minimize())
                         w.minimize();
                 }
             }},
-            {label: _('Show All'), activate: () => {
+            {label: this._tr('Show All'), activate: () => {
                 const ws = global.workspace_manager.get_active_workspace();
                 for (const w of ws.list_windows())
                     w.unminimize();
             }},
             {separator: true},
-            {label: _('Quit %s', name), shortcut: 'Ctrl+Q', activate: () => app.request_quit()},
+            {label: this._tr('Quit %s', name), shortcut: 'Ctrl+Q', activate: () => app.request_quit()},
         );
 
         return {label: name, bold: true, children};
@@ -359,25 +473,25 @@ class FmbMenuBar extends St.BoxLayout {
         const time = () => global.get_current_time();
         const items = [];
 
-        items.push({label: _('Minimize'), enabled: win.can_minimize(),
+        items.push({label: this._tr('Minimize'), enabled: win.can_minimize(),
             activate: () => win.minimize()});
         if (win.is_maximized()) {
-            items.push({label: _('Restore Size'), activate: () => win.unmaximize()});
+            items.push({label: this._tr('Restore Size'), activate: () => win.unmaximize()});
         } else {
-            items.push({label: _('Maximize'), enabled: win.can_maximize(),
+            items.push({label: this._tr('Maximize'), enabled: win.can_maximize(),
                 activate: () => win.maximize()});
         }
-        items.push({label: _('Full Screen'), toggle: 'check', toggled: win.is_fullscreen(),
+        items.push({label: this._tr('Full Screen'), toggle: 'check', toggled: win.is_fullscreen(),
             activate: () => (win.is_fullscreen() ? win.unmake_fullscreen() : win.make_fullscreen())});
-        items.push({label: _('Center'), enabled: win.allows_move() && !win.is_maximized(),
+        items.push({label: this._tr('Center'), enabled: win.allows_move() && !win.is_maximized(),
             activate: () => this._centerWindow(win)});
 
         items.push({separator: true});
-        items.push({label: _('Always on Top'), toggle: 'check', toggled: win.is_above(),
+        items.push({label: this._tr('Always on Top'), toggle: 'check', toggled: win.is_above(),
             activate: () => (win.is_above() ? win.unmake_above() : win.make_above())});
 
         if (Main.sessionMode.hasWorkspaces) {
-            items.push({label: _('On All Workspaces'), toggle: 'check',
+            items.push({label: this._tr('On All Workspaces'), toggle: 'check',
                 toggled: win.is_on_all_workspaces(),
                 enabled: !win.is_always_on_all_workspaces(),
                 activate: () => (win.is_on_all_workspaces() ? win.unstick() : win.stick())});
@@ -387,11 +501,11 @@ class FmbMenuBar extends St.BoxLayout {
                 const left = ws.get_neighbor(Meta.MotionDirection.LEFT);
                 const right = ws.get_neighbor(Meta.MotionDirection.RIGHT);
                 if (left !== ws) {
-                    items.push({label: _('Move to Workspace on the Left'), shortcut: 'Super+Shift+PgUp',
+                    items.push({label: this._tr('Move to Workspace on the Left'), shortcut: 'Super+Shift+PgUp',
                         activate: () => win.change_workspace(left)});
                 }
                 if (right !== ws) {
-                    items.push({label: _('Move to Workspace on the Right'), shortcut: 'Super+Shift+PgDn',
+                    items.push({label: this._tr('Move to Workspace on the Right'), shortcut: 'Super+Shift+PgDn',
                         activate: () => win.change_workspace(right)});
                 }
             }
@@ -405,14 +519,14 @@ class FmbMenuBar extends St.BoxLayout {
             for (let i = 0; i < nMonitors; i++) {
                 if (i === current)
                     continue;
-                items.push({label: _('Move to Display %s', i + 1),
+                items.push({label: this._tr('Move to Display %s', i + 1),
                     activate: () => win.move_to_monitor(i)});
             }
         }
 
         if (app.can_open_new_window()) {
             items.push({separator: true});
-            items.push({label: _('New Window'), activate: () => app.open_new_window(-1)});
+            items.push({label: this._tr('New Window'), activate: () => app.open_new_window(-1)});
         }
 
         const windows = app.get_windows().filter(w => !w.skip_taskbar);
@@ -429,7 +543,7 @@ class FmbMenuBar extends St.BoxLayout {
         }
 
         items.push({separator: true});
-        items.push({label: _('Close Window'), enabled: win.can_close(),
+        items.push({label: this._tr('Close Window'), enabled: win.can_close(),
             activate: () => win.delete(time())});
         return items;
     }
@@ -453,7 +567,7 @@ class FmbMenuBar extends St.BoxLayout {
             this._gtkClient.activateAction('app.about');
             return;
         }
-        new AppAboutDialog(app).open();
+        new AppAboutDialog(app, this._tr).open();
     }
 
     // ---- actions -----------------------------------------------------------
@@ -464,9 +578,9 @@ class FmbMenuBar extends St.BoxLayout {
             if (spec === '-')
                 return {separator: true};
             if (spec.children)
-                return {label: spec.label, children: this._expand(spec.children)};
+                return {label: this._tr(spec.label), children: this._expand(spec.children)};
             return {
-                label: spec.label,
+                label: this._tr(spec.label),
                 shortcut: spec.shortcut ?? spec.keys ?? null,
                 enabled: spec.enabled ?? true,
                 activate: () => this._runSpec(spec),
@@ -493,7 +607,7 @@ class FmbMenuBar extends St.BoxLayout {
                 spec.run(this._context());
             }
         } catch (e) {
-            Main.notifyError(_('Menu Bar'), _('Could not run “%s”: %s', spec.label ?? '', e.message));
+            Main.notifyError(this._tr('Menu Bar'), this._tr('Could not run “%s”: %s', this._tr(spec.label ?? ''), e.message));
         }
     }
 
@@ -604,9 +718,15 @@ class FmbMenuBar extends St.BoxLayout {
             GLib.source_remove(this._rebuildId);
         this._rebuildId = 0;
         this._serial++;
+        if (this._reflowId)
+            global.compositor.get_laters().remove(this._reflowId);
+        this._reflowId = 0;
+        for (const actor of [Main.panel, Main.panel._centerBox, Main.panel._leftBox, Main.panel._rightBox])
+            actor.disconnectObject(this);
         for (const b of this._buttons)
             b.destroy();
         this._buttons = [];
+        this.overflow.destroy();
         this._dropClients();
         this._keys?.destroy();
         this._keys = null;

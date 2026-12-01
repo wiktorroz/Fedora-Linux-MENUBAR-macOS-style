@@ -1,7 +1,7 @@
 {
   "uuid": "fedora-menubar@kaskader",
   "name": "Fedora Linux MENUBAR macOS-style",
-  "description": "A macOS-style global menu bar for GNOME Shell: the Fedora menu and the focused app's menus (File, Edit, View, Window…) on the left, a slide-down bar in full screen. English and Polish, follows the system language.",
+  "description": "A macOS-style global menu bar for GNOME Shell: the Fedora menu and the focused app's menus (File, Edit, View, Window…) on the left, a slide-down bar in full screen. English and Polish, follows the language of the app.",
   "shell-version": [
     "48",
     "49",

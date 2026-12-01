@@ -209,7 +209,7 @@ class FmbAboutSystemDialog extends ModalDialog.ModalDialog {
 
 export const AppAboutDialog = GObject.registerClass(
 class FmbAppAboutDialog extends ModalDialog.ModalDialog {
-    _init(app) {
+    _init(app, _) {
         super._init({styleClass: 'fmb-about-dialog'});
 
         const box = new St.BoxLayout({orientation: VERTICAL, style_class: 'fmb-about-box',
